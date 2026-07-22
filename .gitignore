@@ -3,3 +3,19 @@
 
 # Ada Library Information
 *.ali
+
+# Python / local runtime
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+pytest-cache-files-*/
+.venv/
+build/
+dist/
+
+# Local demo artifacts and secrets
+.patchflow-run/
+.env
+.env.*
+!.env.example
