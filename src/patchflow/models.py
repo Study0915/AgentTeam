@@ -152,6 +152,9 @@ class PatchPlan:
     test_command: str
     rollback_steps: list[str]
     risk_level: RiskLevel
+    selected_hypothesis_id: str
+    alternatives_considered: list[str] = field(default_factory=list)
+    degraded_dependencies: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         """返回补丁计划。"""
@@ -163,6 +166,9 @@ class PatchPlan:
             "test_command": self.test_command,
             "rollback_steps": list(self.rollback_steps),
             "risk_level": self.risk_level.value,
+            "selected_hypothesis_id": self.selected_hypothesis_id,
+            "alternatives_considered": list(self.alternatives_considered),
+            "degraded_dependencies": list(self.degraded_dependencies),
         }
 
 

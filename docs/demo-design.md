@@ -9,7 +9,12 @@
 凭证，也没有合并、发布和回滚执行方法。后续接入 MCP 时，替换 `adapters.py` 中符合
 `contracts.py` 的实现即可，Agent 与 Skill 的输入输出不变。
 
-## AgentTeams 映射
+## AgentTeams-compatible 映射
+
+当前实现是对 AgentTeams 协同能力的本地兼容骨架，不声称已经调用官方 SDK。
+`agentteams.py` 显式列出 Team Leader、Worker Identity、共享状态、Human Governance
+和审计回放的本地证据与迁移缺口；每次运行会将该映射和 Worker dispatch/handoff
+事件写入结果 JSON。
 
 | 角色 | 输入 | 输出 | 边界 |
 | --- | --- | --- | --- |
@@ -43,8 +48,9 @@ received -> normalized -> analyzed -> planned -> patched -> verifying
 
 ## Skill 契约
 
-每个 Skill 在 `skills.py` 中包含版本、用途、输入/输出、调用条件、失败语义和权限
-边界；Skill 调用通过 `ExecutionRecorder.skill` 记录。工具调用通过同一 Recorder
+每个 Skill 在 `skills.py` 中包含版本、用途、输入/输出、调用条件、依赖工具、验证、
+失败语义、权限、兼容范围、回滚策略和质量指标；Skill 调用通过
+`ExecutionRecorder.skill` 记录。工具调用通过同一 Recorder
 记录耗时、状态、错误码、幂等键和证据引用，具备迁移到 MCP 或 OTel exporter 的边界。
 
 初赛实现的 Skill 为：
@@ -66,5 +72,10 @@ received -> normalized -> analyzed -> planned -> patched -> verifying
 | `missing_input` | 分诊拒绝并请求补充 | INPUT_INCOMPLETE、failure_reason |
 | `permission_denied` | 工具调用拒绝并阻断 | PERMISSION_DENIED、错误 Trace |
 | `high_risk` | 验证通过但强制人审 | high 风险、回滚步骤、审批状态 |
+| `knowledge_unavailable` | 知识检索失败后显式降级 | KNOWLEDGE_UNAVAILABLE、无伪造 Runbook 引用 |
+
+审批 `approve/reject` 必须携带独立 reviewer；匿名决策返回
+`APPROVAL_IDENTITY_REQUIRED`。RCA 输出两个带证据候选，PatchPlan 明确记录选中项、
+备选项与降级依赖。
 
 验证只报告本地演示结果，不外推线上指标；补丁草案也不能表述为“已修复”。

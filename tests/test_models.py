@@ -1,8 +1,11 @@
 """共享状态 Schema 测试。"""
 
 import json
+from pathlib import Path
 
 from patchflow.models import ApprovalStatus, Phase, RiskLevel, TaskState
+from patchflow.skills import skill_manifest
+from patchflow.workflow import PatchFlowWorkflow, demo_work_item
 
 
 def test_task_state_contains_required_contract_fields() -> None:
@@ -40,3 +43,43 @@ def test_illegal_transition_is_rejected() -> None:
         assert "非法状态迁移" in str(exc)
     else:  # pragma: no cover - 断言保护
         raise AssertionError("非法状态迁移没有被拒绝")
+
+
+def test_skill_manifest_contains_engineering_contracts() -> None:
+    """每个 Skill 必须包含依赖、验证、版本和质量评价字段。"""
+
+    manifest = skill_manifest()
+
+    assert manifest["manifest_version"] == "1.0"
+    assert len(manifest["skills"]) == 7
+    required = {
+        "name",
+        "version",
+        "dependency_tools",
+        "verification",
+        "compatibility",
+        "rollback_strategy",
+        "quality_metrics",
+    }
+    assert all(required.issubset(spec) for spec in manifest["skills"])
+
+
+def test_workflow_result_can_be_persisted() -> None:
+    """完整状态、Trace 和契约可导出为 UTF-8 JSON 证据。"""
+
+    result = PatchFlowWorkflow().run(
+        demo_work_item("normal"),
+        trace_id="trace-persist-test",
+    )
+    output = Path(".patchflow-run/test-run.json")
+    try:
+        result.write_json(output)
+        payload = json.loads(output.read_text(encoding="utf-8"))
+    finally:
+        if output.exists():
+            output.unlink()
+
+    assert payload["result"]["state"]["trace_id"] == "trace-persist-test"
+    assert payload["trace"]
+    assert payload["agentteams"]["mode"] == "agentteams-compatible-local-skeleton"
+    assert len(payload["skill_manifest"]["skills"]) == 7

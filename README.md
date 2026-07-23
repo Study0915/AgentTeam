@@ -1,7 +1,7 @@
 # PatchFlow AgentTeam
 
-PatchFlow 是面向 GOAI Agent Infra 初赛的本地可运行闭环骨架。代码以
-AgentTeams 的 Team/Worker 协同为基点，演示接入分诊、根因定位、修复草案、验证门禁、
+PatchFlow 是面向 GOAI Agent Infra 初赛的本地可运行闭环骨架。代码采用
+AgentTeams-compatible 的 Team Leader/Worker 协同模型，演示接入分诊、根因定位、修复草案、验证门禁、
 人工审批和审计沉淀。它不是生产发布系统：本仓库的本地适配器不访问真实 Git/CI、
 不读取凭证、不合并、不发布，也不执行回滚。
 
@@ -11,9 +11,10 @@ AgentTeams 的 Team/Worker 协同为基点，演示接入分诊、根因定位�
   `VerificationReport` / `ApprovalRecord` / `Trace`。
 - 已实现：六个可测试角色：`IntakeAgent`、`RCAAgent`、`PatchAgent`、
   `VerificationAgent`、`GovernanceAgent`、`AuditAgent`，由 `TeamLeader` 编排。
-- 已实现：七个带版本、输入输出、失败语义和权限边界的 Skill。
+- 已实现：七个带版本、输入输出、依赖工具、验证、失败语义、权限和质量指标的 Skill。
 - 已实现：本地可替换 Repo/CI/Knowledge/Approval/Artifact 适配器。
-- 未实现：真实 MCP 服务、LLM 调用、生产仓库写入、PR 合并、发布和回滚执行。
+- 已实现：Worker dispatch/handoff Trace、候选根因比较、知识库降级和 JSON 运行报告。
+- 未实现：官方 AgentTeams SDK、真实 MCP 服务、LLM 调用、生产仓库写入、PR 合并、发布和回滚执行。
 
 ## 隔离环境
 
@@ -64,13 +65,28 @@ py -3.13 -m venv .venv
 
 # 高风险：验证通过但必须人工审批，并预置回滚步骤
 .\scripts\run_demo.ps1 -Scenario high_risk
+
+# 降级：知识库不可用，不伪造 Runbook 证据，继续隔离闭环
+.\scripts\run_demo.ps1 -Scenario knowledge_unavailable
 ```
 
-人工确认仅改变审批记录，不触发发布：
+人工确认必须提供独立审批主体，且仅改变审批记录，不触发发布：
 
 ```powershell
-.\scripts\run_demo.ps1 -Scenario high_risk -Approval approve
+.\scripts\run_demo.ps1 -Scenario high_risk -Approval approve `
+  -ApprovalReviewer demo-human-reviewer
 ```
+
+匿名 `approve/reject` 会以 `APPROVAL_IDENTITY_REQUIRED` 阻断。
+
+## 一键验收与证据导出
+
+```powershell
+.\scripts\run_acceptance.ps1
+```
+
+该命令复跑 pytest 和六类场景，并将逐场景 Trace 与汇总报告写入
+`.patchflow-run\acceptance\`。目录默认不提交，避免把运行时工件混入源码。
 
 ## 测试
 
@@ -79,7 +95,8 @@ cd E:\Internship\infa\AgentTeam
 ..\.venv\Scripts\python.exe -m pytest tests/
 ```
 
-测试覆盖正常闭环、质量门禁失败、输入不完整、权限拒绝、审批批准和状态 Schema。
+当前共 13 项测试，覆盖正常闭环、质量门禁失败、输入不完整、权限拒绝、审批身份、
+候选比较、知识库降级、持久化证据和状态 Schema。
 
 ## 代码入口
 
@@ -88,5 +105,8 @@ cd E:\Internship\infa\AgentTeam
 - `src/patchflow/adapters.py`：无外部副作用的本地适配器。
 - `src/patchflow/skills.py`：Skill 契约和实现。
 - `src/patchflow/agents.py`：Worker 与 TeamLeader。
+- `src/patchflow/agentteams.py`：本地实现到 AgentTeams 能力与迁移缺口的显式映射。
 - `src/patchflow/workflow.py`：一次闭环的可运行入口。
 - `docs/demo-design.md`：输入输出、边界和验证说明。
+- `docs/acceptance-evidence.md`：可复现验收快照与证据边界。
+- `docs/open-source-plan.md`：开放资产、第三方依赖与许可证待确认项。

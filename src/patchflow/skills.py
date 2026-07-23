@@ -34,8 +34,13 @@ class SkillSpec:
     call_condition: str
     failure_semantics: str
     permission_boundary: str
+    dependency_tools: tuple[str, ...]
+    verification: tuple[str, ...]
+    compatibility: str
+    rollback_strategy: str
+    quality_metrics: tuple[str, ...]
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> dict[str, Any]:
         """返回 Skill 契约。"""
 
         return {
@@ -47,6 +52,11 @@ class SkillSpec:
             "call_condition": self.call_condition,
             "failure_semantics": self.failure_semantics,
             "permission_boundary": self.permission_boundary,
+            "dependency_tools": list(self.dependency_tools),
+            "verification": list(self.verification),
+            "compatibility": self.compatibility,
+            "rollback_strategy": self.rollback_strategy,
+            "quality_metrics": list(self.quality_metrics),
         }
 
 
@@ -54,77 +64,122 @@ SKILL_SPECS = {
     spec.name: spec
     for spec in [
         SkillSpec(
-            "intake.normalize-evidence",
-            "1.0.0",
-            "统一信号、去重并初判风险",
-            "WorkItem",
-            "EvidencePack",
-            "收到新的缺陷信号",
-            "字段缺失返回 INPUT_INCOMPLETE 并阻断",
-            "只读输入，不修改工单",
+            name="intake.normalize-evidence",
+            version="1.1.0",
+            purpose="统一信号、去重并初判风险",
+            input_schema="WorkItem",
+            output_schema="EvidencePack",
+            call_condition="收到新的缺陷信号",
+            failure_semantics="字段缺失返回 INPUT_INCOMPLETE 并阻断",
+            permission_boundary="只读输入，不修改工单",
+            dependency_tools=(),
+            verification=("test_missing_input_is_rejected_before_rca",),
+            compatibility=">=0.1,<0.2",
+            rollback_strategy="无写操作，无需回滚",
+            quality_metrics=("证据包完整度", "重复键稳定性"),
         ),
         SkillSpec(
-            "rca.build-hypothesis",
-            "1.0.0",
-            "生成带证据的根因假设",
-            "EvidencePack",
-            "Hypothesis[]",
-            "EvidencePack 完成",
-            "工具失败返回 ADAPTER_ERROR 并阻断",
-            "只读仓库上下文，不写代码",
+            name="rca.build-hypothesis",
+            version="1.1.0",
+            purpose="生成并排序带证据的候选根因",
+            input_schema="EvidencePack",
+            output_schema="Hypothesis[]",
+            call_condition="EvidencePack 完成",
+            failure_semantics="仓库工具失败返回错误码并阻断",
+            permission_boundary="只读仓库上下文，不写代码",
+            dependency_tools=("repo.get_context",),
+            verification=("test_normal_path_waits_for_human_approval",),
+            compatibility=">=0.1,<0.2",
+            rollback_strategy="无写操作，无需回滚",
+            quality_metrics=("证据引用覆盖率", "候选假设数量"),
         ),
         SkillSpec(
-            "patch.plan-change",
-            "1.0.0",
-            "形成补丁执行计划和回滚点",
-            "Hypothesis[]",
-            "PatchPlan",
-            "至少一个高置信假设",
-            "知识检索失败可降级为待补证据",
-            "不执行变更",
+            name="patch.plan-change",
+            version="1.1.0",
+            purpose="比较候选根因并形成补丁计划和回滚点",
+            input_schema="Hypothesis[]",
+            output_schema="PatchPlan",
+            call_condition="至少一个带证据候选假设",
+            failure_semantics="知识检索失败时标记降级并继续，不伪造 Runbook 证据",
+            permission_boundary="不执行变更",
+            dependency_tools=("knowledge.retrieve",),
+            verification=("test_knowledge_failure_degrades_without_fake_evidence",),
+            compatibility=">=0.1,<0.2",
+            rollback_strategy="计划包含隔离分支回滚步骤",
+            quality_metrics=("候选比较覆盖率", "降级标记完整度"),
         ),
         SkillSpec(
-            "patch.execute-in-sandbox",
-            "1.0.0",
-            "在隔离环境生成补丁草案",
-            "PatchPlan",
-            "PatchDraft",
-            "计划完成且未触发高风险拒绝",
-            "权限或命令失败阻断，不重试越权操作",
-            "仅隔离分支，禁止直推主干",
+            name="patch.execute-in-sandbox",
+            version="1.1.0",
+            purpose="在隔离环境生成补丁草案",
+            input_schema="PatchPlan",
+            output_schema="PatchDraft",
+            call_condition="计划完成且未触发高风险拒绝",
+            failure_semantics="权限或命令失败阻断，不重试越权操作",
+            permission_boundary="仅隔离分支，禁止直推主干",
+            dependency_tools=("repo.create_sandbox_patch", "artifact.put_json"),
+            verification=("test_permission_boundary_is_recorded",),
+            compatibility=">=0.1,<0.2",
+            rollback_strategy="冻结草案并删除隔离分支",
+            quality_metrics=("幂等命中率", "草案工件完整度"),
         ),
         SkillSpec(
-            "verify.run-quality-gates",
-            "1.0.0",
-            "汇总单测、静态检查和完整性门禁",
-            "PatchDraft",
-            "VerificationReport",
-            "补丁草案已生成",
-            "测试失败阻断后续动作并保留报告",
-            "不能绕过失败门禁写成功结论",
+            name="verify.run-quality-gates",
+            version="1.1.0",
+            purpose="汇总单测、静态检查和完整性门禁",
+            input_schema="PatchDraft",
+            output_schema="VerificationReport",
+            call_condition="补丁草案已生成",
+            failure_semantics="测试失败阻断后续动作并保留报告",
+            permission_boundary="不能绕过失败门禁写成功结论",
+            dependency_tools=("ci.run_quality_gates", "artifact.put_json"),
+            verification=("test_failed_quality_gate_blocks_approval",),
+            compatibility=">=0.1,<0.2",
+            rollback_strategy="失败时冻结草案并保留报告",
+            quality_metrics=("门禁阻断率", "误放行率"),
         ),
         SkillSpec(
-            "govern.approval-gate",
-            "1.0.0",
-            "按风险创建审批和回滚建议",
-            "VerificationReport + RiskLevel",
-            "ApprovalRecord",
-            "门禁通过且需要收口",
-            "拒绝或超时冻结状态",
-            "不执行合并、发布或回滚",
+            name="govern.approval-gate",
+            version="1.1.0",
+            purpose="按风险创建审批和回滚建议",
+            input_schema="VerificationReport + RiskLevel",
+            output_schema="ApprovalRecord",
+            call_condition="门禁通过且需要收口",
+            failure_semantics="缺少审批身份、拒绝或超时均冻结状态",
+            permission_boundary="不执行合并、发布或回滚",
+            dependency_tools=("approval.request_approval", "artifact.put_json"),
+            verification=("test_approval_requires_reviewer_identity",),
+            compatibility=">=0.1,<0.2",
+            rollback_strategy="审批失败时冻结任务并保留回滚建议",
+            quality_metrics=("无身份审批拒绝率", "审批记录完整度"),
         ),
         SkillSpec(
-            "knowledge.writeback-memory",
-            "1.0.0",
-            "沉淀脱敏复盘卡",
-            "ContextBundle",
-            "MemoryCard",
-            "任务到达可归档阶段",
-            "写回失败只记录补偿任务，不伪造成功",
-            "不写入密钥、隐私和原始敏感数据",
+            name="knowledge.writeback-memory",
+            version="1.1.0",
+            purpose="沉淀脱敏复盘卡",
+            input_schema="ContextBundle",
+            output_schema="MemoryCard",
+            call_condition="任务到达可归档阶段",
+            failure_semantics="写回失败保留错误 Trace，不改变主链路结论",
+            permission_boundary="不写入密钥、隐私和原始敏感数据",
+            dependency_tools=("knowledge.write_memory", "artifact.put_json"),
+            verification=("test_normal_path_waits_for_human_approval",),
+            compatibility=">=0.1,<0.2",
+            rollback_strategy="写回失败由外部审计存储重放",
+            quality_metrics=("复盘写回完成率", "敏感字段泄漏数"),
         ),
     ]
 }
+
+
+def skill_manifest() -> dict[str, Any]:
+    """导出稳定、机器可读的 Skill 注册表。"""
+
+    return {
+        "manifest_version": "1.0",
+        "package": "patchflow-agentteam",
+        "skills": [SKILL_SPECS[name].to_dict() for name in sorted(SKILL_SPECS)],
+    }
 
 
 def _digest_key(*parts: str) -> str:
@@ -235,13 +290,21 @@ def build_hypothesis(
             uri=f"local://repo-context/{context.state.task_id}",
             digest=_digest_key(context.state.task_id, "repo-context"),
         )
-        hypothesis = Hypothesis(
-            hypothesis_id=f"hypothesis:{context.state.task_id}:1",
-            summary="功能开关解析器在缺少可选字段时未做空值保护",
-            confidence=0.88,
-            evidence_refs=[ref],
-        )
-        return OperationResult.success([hypothesis], evidence_refs=[ref])
+        hypotheses = [
+            Hypothesis(
+                hypothesis_id=f"hypothesis:{context.state.task_id}:1",
+                summary="功能开关解析器在缺少可选字段时未做空值保护",
+                confidence=0.88,
+                evidence_refs=[ref],
+            ),
+            Hypothesis(
+                hypothesis_id=f"hypothesis:{context.state.task_id}:2",
+                summary="上游配置归一化阶段可能删除了可选字段默认值",
+                confidence=0.53,
+                evidence_refs=[ref],
+            ),
+        ]
+        return OperationResult.success(hypotheses, evidence_refs=[ref])
 
     return recorder.skill(
         agent="RCAAgent",
@@ -265,17 +328,23 @@ def plan_change(
             fn=lambda: tools.knowledge.retrieve("空值保护 功能开关 回归测试"),
             input_summary={"query": "sanitized_runbook_query", "top_k": 1},
         )
-        if not result.ok:
-            return OperationResult.failure(
-                result.error_code or "KNOWLEDGE_ERROR",
-                result.error_message or "知识检索失败",
+        degraded_dependencies: list[str] = []
+        evidence_refs: list[EvidenceRef] = []
+        if result.ok:
+            evidence_refs.append(
+                EvidenceRef(
+                    artifact_id=f"runbook:{context.state.task_id}",
+                    kind="runbook",
+                    uri=f"local://runbook/{context.state.task_id}",
+                    digest=_digest_key(context.state.task_id, "runbook"),
+                )
             )
-        ref = EvidenceRef(
-            artifact_id=f"runbook:{context.state.task_id}",
-            kind="runbook",
-            uri=f"local://runbook/{context.state.task_id}",
-            digest=_digest_key(context.state.task_id, "runbook"),
-        )
+        else:
+            degraded_dependencies.append(result.error_code or "KNOWLEDGE_ERROR")
+        ranked = sorted(context.hypotheses, key=lambda item: item.confidence, reverse=True)
+        if not ranked:
+            return OperationResult.failure("NO_HYPOTHESIS", "没有可用于规划的候选根因")
+        selected = ranked[0]
         plan = PatchPlan(
             plan_id=f"plan:{context.state.task_id}",
             summary="增加空值保护、补充回归测试，并在隔离分支验证",
@@ -283,8 +352,11 @@ def plan_change(
             test_command="python -m pytest tests/test_feature_flags.py",
             rollback_steps=["冻结补丁草案", "删除隔离分支", "保留验证报告和 Trace"],
             risk_level=context.state.risk_level,
+            selected_hypothesis_id=selected.hypothesis_id,
+            alternatives_considered=[item.hypothesis_id for item in ranked[1:]],
+            degraded_dependencies=degraded_dependencies,
         )
-        return OperationResult.success(plan, evidence_refs=[ref])
+        return OperationResult.success(plan, evidence_refs=evidence_refs)
 
     return recorder.skill(
         agent="RCAAgent",

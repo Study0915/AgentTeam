@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from .adapters import DemoToolset
+from .agentteams import capability_manifest
 from .agents import TeamLeader
 from .contracts import AuditSink, ExecutionRecorder
 from .models import ContextBundle, Phase, TaskState, WorkItem
+from .skills import skill_manifest
 
 
 @dataclass
@@ -39,12 +42,24 @@ class WorkflowResult:
                 "rollback_executed": False,
                 "note": "初赛本地适配器只生成建议和证据，不执行高风险动作。",
             },
+            "agentteams": capability_manifest(),
+            "skill_manifest": skill_manifest(),
         }
 
     def to_json(self) -> str:
         """返回格式化 JSON。"""
 
         return json.dumps(self.to_dict(), ensure_ascii=False, indent=2)
+
+    def write_json(self, output_path: str | Path) -> Path:
+        """将结果和完整 Trace 原子写入本地 JSON 证据文件。"""
+
+        path = Path(output_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(f"{path.suffix}.tmp")
+        temporary.write_text(self.to_json(), encoding="utf-8")
+        temporary.replace(path)
+        return path
 
 
 class PatchFlowWorkflow:

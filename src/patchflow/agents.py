@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from .adapters import DemoToolset
+from .agentteams import AGENTTEAMS_CAPABILITY_MAP
 from .contracts import ExecutionRecorder
 from .models import ApprovalStatus, ContextBundle, Phase
 from .skills import (
@@ -180,7 +181,34 @@ class TeamLeader:
     def run(self, context: ContextBundle, tools: DemoToolset, recorder: ExecutionRecorder) -> None:
         """按状态驱动 Worker，失败后跳过高风险动作但始终归档。"""
 
+        recorder.event(
+            agent="TeamLeader",
+            operation="agentteams.capability-map",
+            status="declared",
+            details={
+                "mode": "compatible-local-skeleton",
+                "capabilities": sorted(AGENTTEAMS_CAPABILITY_MAP),
+            },
+        )
         for agent in self.agents:
             if agent.name != "AuditAgent" and context.state.phase == Phase.BLOCKED:
+                recorder.event(
+                    agent="TeamLeader",
+                    operation="agentteams.worker-skipped",
+                    status="blocked",
+                    details={"worker": agent.name, "phase": context.state.phase.value},
+                )
                 continue
+            recorder.event(
+                agent="TeamLeader",
+                operation="agentteams.worker-dispatch",
+                status="started",
+                details={"worker": agent.name, "phase": context.state.phase.value},
+            )
             agent.run(context, tools, recorder)
+            recorder.event(
+                agent="TeamLeader",
+                operation="agentteams.worker-handoff",
+                status="completed",
+                details={"worker": agent.name, "phase": context.state.phase.value},
+            )

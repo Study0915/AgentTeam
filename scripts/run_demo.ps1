@@ -1,9 +1,11 @@
 param(
-    [ValidateSet("normal", "verification_failure", "high_risk", "missing_input", "permission_denied")]
+    [ValidateSet("normal", "verification_failure", "high_risk", "missing_input", "permission_denied", "knowledge_unavailable")]
     [string]$Scenario = "normal",
     [ValidateSet("pending", "approve", "reject")]
     [string]$Approval = "pending",
-    [string]$TraceId = ""
+    [string]$TraceId = "",
+    [string]$ApprovalReviewer = "",
+    [string]$OutputPath = ""
 )
 
 $python = Join-Path $PSScriptRoot "..\..\.venv\Scripts\python.exe"
@@ -17,6 +19,12 @@ $env:PYTHONPATH = (Resolve-Path -LiteralPath $source).Path
 $arguments = @("-m", "patchflow.cli", "--scenario", $Scenario, "--approval", $Approval)
 if ($TraceId) {
     $arguments += @("--trace-id", $TraceId)
+}
+if ($ApprovalReviewer) {
+    $arguments += @("--approval-reviewer", $ApprovalReviewer)
+}
+if ($OutputPath) {
+    $arguments += @("--output", $OutputPath)
 }
 
 & $python @arguments

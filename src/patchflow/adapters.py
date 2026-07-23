@@ -27,6 +27,7 @@ SCENARIOS = {
     "high_risk",
     "missing_input",
     "permission_denied",
+    "knowledge_unavailable",
 }
 
 
@@ -124,6 +125,7 @@ class LocalApprovalAdapter(ApprovalTool):
     """幂等审批请求适配器，支持演示时传入人工决策。"""
 
     decision: str = "pending"
+    reviewer: str | None = None
     requests: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def request_approval(
@@ -143,10 +145,16 @@ class LocalApprovalAdapter(ApprovalTool):
             "approve": ApprovalStatus.APPROVED.value,
             "reject": ApprovalStatus.REJECTED.value,
         }.get(self.decision, ApprovalStatus.PENDING.value)
+        if status != ApprovalStatus.PENDING.value and not self.reviewer:
+            return OperationResult.failure(
+                "APPROVAL_IDENTITY_REQUIRED",
+                "批准或拒绝必须提供独立人工审批主体",
+                idempotency_key=key,
+            )
         value = {
             "approval_id": key,
             "status": status,
-            "reviewer": "demo-human-reviewer" if status != "pending" else None,
+            "reviewer": self.reviewer if status != "pending" else None,
             "summary": summary,
             "risk_level": risk_level,
             "rollback_steps": list(rollback_steps),
@@ -159,10 +167,14 @@ class LocalApprovalAdapter(ApprovalTool):
 class LocalKnowledgeAdapter(KnowledgeTool):
     """本地可替换知识检索和复盘写回适配器。"""
 
+    scenario: str = "normal"
     memories: list[dict[str, Any]] = field(default_factory=list)
 
     def retrieve(self, query: str) -> OperationResult[list[dict[str, Any]]]:
         """返回脱敏的演示 Runbook 条目。"""
+
+        if self.scenario == "knowledge_unavailable":
+            return OperationResult.failure("KNOWLEDGE_UNAVAILABLE", "知识库暂时不可用")
 
         return OperationResult.success(
             [
@@ -221,6 +233,7 @@ class DemoToolset:
 
     scenario: str
     approval_decision: str = "pending"
+    approval_reviewer: str | None = None
 
     def __post_init__(self) -> None:
         """构造各工具适配器。"""
@@ -229,6 +242,9 @@ class DemoToolset:
             raise ValueError(f"未知演示场景: {self.scenario}")
         self.repo = LocalRepoAdapter(self.scenario)
         self.ci = LocalCIAdapter(self.scenario)
-        self.approval = LocalApprovalAdapter(self.approval_decision)
-        self.knowledge = LocalKnowledgeAdapter()
+        self.approval = LocalApprovalAdapter(
+            self.approval_decision,
+            reviewer=self.approval_reviewer,
+        )
+        self.knowledge = LocalKnowledgeAdapter(self.scenario)
         self.artifact = LocalArtifactAdapter()

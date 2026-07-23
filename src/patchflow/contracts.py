@@ -249,6 +249,30 @@ class ExecutionRecorder:
         )
         return result
 
+    def event(
+        self,
+        *,
+        agent: str,
+        operation: str,
+        status: str,
+        details: dict[str, Any],
+    ) -> None:
+        """记录不触发工具调用的编排、交接或治理事件。"""
+
+        self.sink.append(
+            AuditEvent(
+                trace_id=self.trace_id,
+                task_id=self.task_id,
+                kind="orchestration",
+                agent=agent,
+                operation=operation,
+                status=status,
+                input_summary=details,
+                output_summary={"recorded": True},
+                duration_ms=0.0,
+            )
+        )
+
     def skill(
         self,
         *,
