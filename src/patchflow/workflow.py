@@ -83,7 +83,7 @@ class PatchFlowWorkflow:
         return WorkflowResult(context=context, trace=sink.to_list())
 
 
-def demo_work_item(scenario: str) -> WorkItem:
+def demo_work_item(scenario: str, *, requester_id: str = "demo-requester") -> WorkItem:
     """创建无真实敏感数据的演示输入。"""
 
     base = {
@@ -92,12 +92,12 @@ def demo_work_item(scenario: str) -> WorkItem:
         "title": "功能开关解析器在可选字段缺失时抛出异常",
         "description": "CI 发现 feature flag parser 在部分配置下出现空值异常。",
         "signals": ["issue:demo-001", "ci:run-001", "log:null-value"],
-        "metadata": {"risk_level": "medium"},
+        "metadata": {"risk_level": "medium", "requester_id": requester_id},
     }
     if scenario == "high_risk":
         base["title"] = "认证策略默认值变更需要发布审批"
         base["description"] = "配置修复涉及认证策略默认值，必须由负责人审批。"
-        base["metadata"] = {"risk_level": "high"}
+        base["metadata"] = {"risk_level": "high", "requester_id": requester_id}
     elif scenario == "missing_input":
         base["title"] = ""
         base["description"] = ""

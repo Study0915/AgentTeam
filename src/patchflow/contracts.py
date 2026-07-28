@@ -115,6 +115,7 @@ class ApprovalTool(Protocol):
         self,
         task_id: str,
         risk_level: str,
+        requester: str,
         summary: str,
         rollback_steps: list[str],
     ) -> OperationResult[dict[str, Any]]:

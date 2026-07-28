@@ -12,6 +12,7 @@ AgentTeams-compatible 的 Team Leader/Worker 协同模型，演示接入分诊�
 - 已实现：六个可测试角色：`IntakeAgent`、`RCAAgent`、`PatchAgent`、
   `VerificationAgent`、`GovernanceAgent`、`AuditAgent`，由 `TeamLeader` 编排。
 - 已实现：七个带版本、输入输出、依赖工具、验证、失败语义、权限和质量指标的 Skill。
+- 已实现：七个独立 `skills/*/SKILL.md` 能力包，可按 Agent Skills 规范分发和版本管理。
 - 已实现：本地可替换 Repo/CI/Knowledge/Approval/Artifact 适配器。
 - 已实现：Worker dispatch/handoff Trace、候选根因比较、知识库降级和 JSON 运行报告。
 - 未实现：官方 AgentTeams SDK、真实 MCP 服务、LLM 调用、生产仓库写入、PR 合并、发布和回滚执行。
@@ -77,7 +78,8 @@ py -3.13 -m venv .venv
   -ApprovalReviewer demo-human-reviewer
 ```
 
-匿名 `approve/reject` 会以 `APPROVAL_IDENTITY_REQUIRED` 阻断。
+匿名 `approve/reject` 会以 `APPROVAL_IDENTITY_REQUIRED` 阻断；审批人与发起人相同
+会以 `APPROVAL_SEPARATION_REQUIRED` 阻断。
 
 ## 一键验收与证据导出
 
@@ -85,7 +87,7 @@ py -3.13 -m venv .venv
 .\scripts\run_acceptance.ps1
 ```
 
-该命令复跑 pytest 和六类场景，并将逐场景 Trace 与汇总报告写入
+该命令复跑 pytest、六类基础场景和四类审批分支，并将逐场景 Trace、聚合指标与汇总报告写入
 `.patchflow-run\acceptance\`。目录默认不提交，避免把运行时工件混入源码。
 
 ## 测试
@@ -95,8 +97,9 @@ cd E:\Internship\infa\AgentTeam
 ..\.venv\Scripts\python.exe -m pytest tests/
 ```
 
-当前共 13 项测试，覆盖正常闭环、质量门禁失败、输入不完整、权限拒绝、审批身份、
-候选比较、知识库降级、持久化证据和状态 Schema。
+当前共 18 项测试，覆盖正常闭环、质量门禁失败、输入不完整、权限拒绝、审批身份与
+职责分离、批准/拒绝、候选比较、知识库降级、Skill 包、质量指标、持久化证据和状态
+Schema。
 
 ## 代码入口
 
@@ -104,9 +107,11 @@ cd E:\Internship\infa\AgentTeam
 - `src/patchflow/contracts.py`：可替换工具契约与 Trace。
 - `src/patchflow/adapters.py`：无外部副作用的本地适配器。
 - `src/patchflow/skills.py`：Skill 契约和实现。
+- `skills/`：七个可分发的 Agent Skills 能力包。
 - `src/patchflow/agents.py`：Worker 与 TeamLeader。
 - `src/patchflow/agentteams.py`：本地实现到 AgentTeams 能力与迁移缺口的显式映射。
 - `src/patchflow/workflow.py`：一次闭环的可运行入口。
 - `docs/demo-design.md`：输入输出、边界和验证说明。
 - `docs/acceptance-evidence.md`：可复现验收快照与证据边界。
 - `docs/open-source-plan.md`：开放资产、第三方依赖与许可证待确认项。
+- `docs/alibaba-cloud-skill-mapping.md`：阿里云官方 Skills 的候选映射与未接入边界。

@@ -224,6 +224,7 @@ class ApprovalRecord:
 
     approval_id: str
     status: ApprovalStatus
+    requester: str
     reviewer: str | None
     reason: str
     rollback_steps: list[str]
@@ -235,6 +236,7 @@ class ApprovalRecord:
         return {
             "approval_id": self.approval_id,
             "status": self.status.value,
+            "requester": self.requester,
             "reviewer": self.reviewer,
             "reason": self.reason,
             "rollback_steps": list(self.rollback_steps),

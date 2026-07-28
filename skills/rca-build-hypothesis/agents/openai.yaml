@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build RCA Hypotheses"
+  short_description: "Rank evidence-backed defect root-cause hypotheses"
+  default_prompt: "Use $rca-build-hypothesis to build and rank root-cause hypotheses from this EvidencePack."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Apply Approval Gate"
+  short_description: "Enforce reviewer identity, separation of duty, and rollback"
+  default_prompt: "Use $govern-approval-gate to create a governed approval decision without publishing."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Execute Sandbox Patch"
+  short_description: "Create an idempotent patch draft in an isolated workspace"
+  default_prompt: "Use $patch-execute-in-sandbox to generate a patch draft only in an isolated workspace."

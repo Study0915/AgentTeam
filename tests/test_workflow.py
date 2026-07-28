@@ -9,6 +9,7 @@ def run_scenario(
     scenario: str,
     approval: str = "pending",
     reviewer: str | None = None,
+    requester: str = "demo-requester",
 ):
     """运行固定场景并使用可复现 Trace。"""
 
@@ -18,7 +19,7 @@ def run_scenario(
         approval_reviewer=reviewer,
     )
     return PatchFlowWorkflow(tools).run(
-        demo_work_item(scenario),
+        demo_work_item(scenario, requester_id=requester),
         trace_id=f"trace-test-{scenario}",
     )
 
@@ -111,6 +112,9 @@ def test_human_approval_only_creates_release_recommendation() -> None:
 
     assert result.context.state.phase == Phase.COMPLETED
     assert result.context.state.approval_status == ApprovalStatus.APPROVED
+    assert result.context.approval_record is not None
+    assert result.context.approval_record.requester == "demo-requester"
+    assert result.context.approval_record.reviewer == "demo-human-reviewer"
     assert result.to_dict()["safety"]["merge_executed"] is False
     assert result.to_dict()["safety"]["publish_executed"] is False
 
@@ -123,6 +127,54 @@ def test_approval_requires_reviewer_identity() -> None:
     assert result.context.state.phase == Phase.BLOCKED
     assert "APPROVAL_IDENTITY_REQUIRED" in result.context.state.failure_reason
     assert result.context.approval_record is None
+
+
+def test_reviewer_must_differ_from_requester() -> None:
+    """发起人不能批准自己的发布建议。"""
+
+    result = run_scenario(
+        "high_risk",
+        approval="approve",
+        reviewer="demo-requester",
+    )
+
+    assert result.context.state.phase == Phase.BLOCKED
+    assert "APPROVAL_SEPARATION_REQUIRED" in result.context.state.failure_reason
+    assert result.context.approval_record is None
+
+
+def test_rejection_requires_identity_and_freezes_task() -> None:
+    """实名拒绝应保存审批记录并冻结任务。"""
+
+    result = run_scenario(
+        "high_risk",
+        approval="reject",
+        reviewer="demo-human-reviewer",
+    )
+
+    assert result.context.state.phase == Phase.BLOCKED
+    assert result.context.state.approval_status == ApprovalStatus.REJECTED
+    assert result.context.approval_record is not None
+    assert result.context.approval_record.reviewer == "demo-human-reviewer"
+    assert "APPROVAL_REJECTED" in result.context.state.failure_reason
+
+
+def test_anonymous_rejection_is_blocked() -> None:
+    """匿名拒绝与匿名批准使用相同身份门禁。"""
+
+    result = run_scenario("high_risk", approval="reject")
+
+    assert result.context.state.phase == Phase.BLOCKED
+    assert "APPROVAL_IDENTITY_REQUIRED" in result.context.state.failure_reason
+
+
+def test_approval_request_requires_requester_identity() -> None:
+    """审批请求本身必须携带发起主体。"""
+
+    result = run_scenario("normal", requester="")
+
+    assert result.context.state.phase == Phase.BLOCKED
+    assert "REQUESTER_IDENTITY_REQUIRED" in result.context.state.failure_reason
 
 
 def test_knowledge_failure_degrades_without_fake_evidence() -> None:

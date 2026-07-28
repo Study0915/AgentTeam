@@ -38,6 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="批准或拒绝时必填的独立人工审批主体",
     )
+    parser.add_argument(
+        "--approval-requester",
+        default="demo-requester",
+        help="审批请求发起主体；批准者不得与其相同",
+    )
     parser.add_argument("--output", default=None, help="可选的 JSON 运行证据输出路径")
     return parser
 
@@ -51,7 +56,10 @@ def main(argv: list[str] | None = None) -> int:
         approval_decision=args.approval,
         approval_reviewer=args.approval_reviewer,
     )
-    result = PatchFlowWorkflow(tools).run(demo_work_item(args.scenario), trace_id=args.trace_id)
+    result = PatchFlowWorkflow(tools).run(
+        demo_work_item(args.scenario, requester_id=args.approval_requester),
+        trace_id=args.trace_id,
+    )
     if args.output:
         result.write_json(args.output)
     print(result.to_json())

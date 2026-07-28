@@ -62,6 +62,37 @@ def test_skill_manifest_contains_engineering_contracts() -> None:
         "quality_metrics",
     }
     assert all(required.issubset(spec) for spec in manifest["skills"])
+    assert all(
+        {"name", "formula", "target"}.issubset(metric)
+        for spec in manifest["skills"]
+        for metric in spec["quality_metrics"]
+    )
+    assert all(
+        spec["compatibility"].startswith("patchflow-agentteam")
+        for spec in manifest["skills"]
+    )
+
+
+def test_packaged_skills_match_runtime_manifest() -> None:
+    """七个可分发 SKILL.md 必须与运行时 manifest 一一对应。"""
+
+    manifest = skill_manifest()
+    expected = {
+        spec["name"].replace(".", "-")
+        for spec in manifest["skills"]
+    }
+    skills_root = Path("skills")
+    packaged = {
+        path.parent.name
+        for path in skills_root.glob("*/SKILL.md")
+    }
+
+    assert packaged == expected
+    for package_name in sorted(packaged):
+        content = (skills_root / package_name / "SKILL.md").read_text(encoding="utf-8")
+        assert content.startswith("---\n")
+        assert f"name: {package_name}\n" in content
+        assert "TODO" not in content
 
 
 def test_workflow_result_can_be_persisted() -> None:

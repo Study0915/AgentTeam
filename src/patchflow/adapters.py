@@ -132,6 +132,7 @@ class LocalApprovalAdapter(ApprovalTool):
         self,
         task_id: str,
         risk_level: str,
+        requester: str,
         summary: str,
         rollback_steps: list[str],
     ) -> OperationResult[dict[str, Any]]:
@@ -140,6 +141,12 @@ class LocalApprovalAdapter(ApprovalTool):
         key = f"approval:{task_id}"
         if key in self.requests:
             return OperationResult.success(self.requests[key], idempotency_key=key)
+        if not requester.strip():
+            return OperationResult.failure(
+                "REQUESTER_IDENTITY_REQUIRED",
+                "审批请求必须提供发起主体",
+                idempotency_key=key,
+            )
         status = {
             "pending": ApprovalStatus.PENDING.value,
             "approve": ApprovalStatus.APPROVED.value,
@@ -151,9 +158,16 @@ class LocalApprovalAdapter(ApprovalTool):
                 "批准或拒绝必须提供独立人工审批主体",
                 idempotency_key=key,
             )
+        if status != ApprovalStatus.PENDING.value and self.reviewer == requester:
+            return OperationResult.failure(
+                "APPROVAL_SEPARATION_REQUIRED",
+                "审批主体不能与发起主体相同",
+                idempotency_key=key,
+            )
         value = {
             "approval_id": key,
             "status": status,
+            "requester": requester,
             "reviewer": self.reviewer if status != "pending" else None,
             "summary": summary,
             "risk_level": risk_level,

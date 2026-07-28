@@ -23,6 +23,24 @@ from .models import (
 
 
 @dataclass(frozen=True)
+class QualityMetric:
+    """可计算的 Skill 质量指标。"""
+
+    name: str
+    formula: str
+    target: str
+
+    def to_dict(self) -> dict[str, str]:
+        """返回机器可读的指标契约。"""
+
+        return {
+            "name": self.name,
+            "formula": self.formula,
+            "target": self.target,
+        }
+
+
+@dataclass(frozen=True)
 class SkillSpec:
     """Skill 的可版本化元数据。"""
 
@@ -38,7 +56,7 @@ class SkillSpec:
     verification: tuple[str, ...]
     compatibility: str
     rollback_strategy: str
-    quality_metrics: tuple[str, ...]
+    quality_metrics: tuple[QualityMetric, ...]
 
     def to_dict(self) -> dict[str, Any]:
         """返回 Skill 契约。"""
@@ -56,7 +74,7 @@ class SkillSpec:
             "verification": list(self.verification),
             "compatibility": self.compatibility,
             "rollback_strategy": self.rollback_strategy,
-            "quality_metrics": list(self.quality_metrics),
+            "quality_metrics": [metric.to_dict() for metric in self.quality_metrics],
         }
 
 
@@ -74,9 +92,12 @@ SKILL_SPECS = {
             permission_boundary="只读输入，不修改工单",
             dependency_tools=(),
             verification=("test_missing_input_is_rejected_before_rca",),
-            compatibility=">=0.1,<0.2",
+            compatibility="patchflow-agentteam>=0.1,<0.2",
             rollback_strategy="无写操作，无需回滚",
-            quality_metrics=("证据包完整度", "重复键稳定性"),
+            quality_metrics=(
+                QualityMetric("证据包完整度", "完整必填字段数/必填字段总数", "100%"),
+                QualityMetric("重复键稳定性", "相同输入产生相同 duplicate_key 的次数/复跑次数", "100%"),
+            ),
         ),
         SkillSpec(
             name="rca.build-hypothesis",
@@ -89,9 +110,12 @@ SKILL_SPECS = {
             permission_boundary="只读仓库上下文，不写代码",
             dependency_tools=("repo.get_context",),
             verification=("test_normal_path_waits_for_human_approval",),
-            compatibility=">=0.1,<0.2",
+            compatibility="patchflow-agentteam>=0.1,<0.2",
             rollback_strategy="无写操作，无需回滚",
-            quality_metrics=("证据引用覆盖率", "候选假设数量"),
+            quality_metrics=(
+                QualityMetric("证据引用覆盖率", "含 EvidenceRef 的候选数/候选总数", "100%"),
+                QualityMetric("候选假设数量", "每次 RCA 输出候选数", ">=2"),
+            ),
         ),
         SkillSpec(
             name="patch.plan-change",
@@ -104,9 +128,12 @@ SKILL_SPECS = {
             permission_boundary="不执行变更",
             dependency_tools=("knowledge.retrieve",),
             verification=("test_knowledge_failure_degrades_without_fake_evidence",),
-            compatibility=">=0.1,<0.2",
+            compatibility="patchflow-agentteam>=0.1,<0.2",
             rollback_strategy="计划包含隔离分支回滚步骤",
-            quality_metrics=("候选比较覆盖率", "降级标记完整度"),
+            quality_metrics=(
+                QualityMetric("候选比较覆盖率", "含备选项的计划数/计划总数", "100%"),
+                QualityMetric("降级标记完整度", "故障依赖被显式记录次数/依赖故障次数", "100%"),
+            ),
         ),
         SkillSpec(
             name="patch.execute-in-sandbox",
@@ -119,9 +146,12 @@ SKILL_SPECS = {
             permission_boundary="仅隔离分支，禁止直推主干",
             dependency_tools=("repo.create_sandbox_patch", "artifact.put_json"),
             verification=("test_permission_boundary_is_recorded",),
-            compatibility=">=0.1,<0.2",
+            compatibility="patchflow-agentteam>=0.1,<0.2",
             rollback_strategy="冻结草案并删除隔离分支",
-            quality_metrics=("幂等命中率", "草案工件完整度"),
+            quality_metrics=(
+                QualityMetric("幂等一致率", "相同幂等键返回相同摘要次数/复跑次数", "100%"),
+                QualityMetric("草案工件完整度", "含 digest 与文件清单的草案数/草案总数", "100%"),
+            ),
         ),
         SkillSpec(
             name="verify.run-quality-gates",
@@ -134,9 +164,12 @@ SKILL_SPECS = {
             permission_boundary="不能绕过失败门禁写成功结论",
             dependency_tools=("ci.run_quality_gates", "artifact.put_json"),
             verification=("test_failed_quality_gate_blocks_approval",),
-            compatibility=">=0.1,<0.2",
+            compatibility="patchflow-agentteam>=0.1,<0.2",
             rollback_strategy="失败时冻结草案并保留报告",
-            quality_metrics=("门禁阻断率", "误放行率"),
+            quality_metrics=(
+                QualityMetric("门禁阻断率", "失败报告被阻断数/失败报告总数", "100%"),
+                QualityMetric("误放行率", "失败报告进入审批数/失败报告总数", "0%"),
+            ),
         ),
         SkillSpec(
             name="govern.approval-gate",
@@ -149,9 +182,12 @@ SKILL_SPECS = {
             permission_boundary="不执行合并、发布或回滚",
             dependency_tools=("approval.request_approval", "artifact.put_json"),
             verification=("test_approval_requires_reviewer_identity",),
-            compatibility=">=0.1,<0.2",
+            compatibility="patchflow-agentteam>=0.1,<0.2",
             rollback_strategy="审批失败时冻结任务并保留回滚建议",
-            quality_metrics=("无身份审批拒绝率", "审批记录完整度"),
+            quality_metrics=(
+                QualityMetric("非法审批拒绝率", "匿名或同人审批阻断数/非法审批总数", "100%"),
+                QualityMetric("审批记录完整度", "含 requester、reviewer 与回滚步骤的决策数/决策总数", "100%"),
+            ),
         ),
         SkillSpec(
             name="knowledge.writeback-memory",
@@ -164,9 +200,12 @@ SKILL_SPECS = {
             permission_boundary="不写入密钥、隐私和原始敏感数据",
             dependency_tools=("knowledge.write_memory", "artifact.put_json"),
             verification=("test_normal_path_waits_for_human_approval",),
-            compatibility=">=0.1,<0.2",
+            compatibility="patchflow-agentteam>=0.1,<0.2",
             rollback_strategy="写回失败由外部审计存储重放",
-            quality_metrics=("复盘写回完成率", "敏感字段泄漏数"),
+            quality_metrics=(
+                QualityMetric("复盘写回完成率", "成功 MemoryCard 数/可归档任务数", "100%"),
+                QualityMetric("敏感字段泄漏数", "Trace 与 MemoryCard 检出的敏感字段数", "0"),
+            ),
         ),
     ]
 }
@@ -498,11 +537,13 @@ def approval_gate(
             fn=lambda: tools.approval.request_approval(
                 context.state.task_id,
                 context.state.risk_level.value,
+                str(context.work_item.metadata.get("requester_id", "")),
                 "验证通过，等待人工确认发布建议",
                 context.patch_plan.rollback_steps,
             ),
             input_summary={
                 "risk_level": context.state.risk_level.value,
+                "requester_present": bool(context.work_item.metadata.get("requester_id")),
                 "requires_human": True,
                 "publish": False,
             },
@@ -530,6 +571,7 @@ def approval_gate(
         record = ApprovalRecord(
             approval_id=str(value["approval_id"]),
             status=ApprovalStatus(str(value["status"])),
+            requester=str(value["requester"]),
             reviewer=value.get("reviewer"),
             reason=str(value["summary"]),
             rollback_steps=list(value["rollback_steps"]),

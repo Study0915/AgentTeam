@@ -4,6 +4,7 @@
 
 - AgentTeams-compatible Team Leader/Worker 能力映射；
 - 七个 Skill 的机器可读契约、测试和版本边界；
+- 七个符合 Agent Skills 目录规范的 `SKILL.md` 可分发能力包；
 - Repo、CI、Knowledge、Approval、Artifact 适配器 Protocol；
 - 正常、失败、权限、缺输入、高风险和降级场景；
 - Trace Schema、验收脚本与脱敏样例。

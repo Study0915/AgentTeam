@@ -1,0 +1,4 @@
+interface:
+  display_name: "Normalize Evidence"
+  short_description: "Normalize defect signals into a governed evidence pack"
+  default_prompt: "Use $intake-normalize-evidence to normalize this defect signal into an auditable EvidencePack."

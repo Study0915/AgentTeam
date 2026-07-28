@@ -1,0 +1,4 @@
+interface:
+  display_name: "Run Quality Gates"
+  short_description: "Run independent quality gates and block failed changes"
+  default_prompt: "Use $verify-run-quality-gates to validate this PatchDraft and produce a VerificationReport."

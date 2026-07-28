@@ -74,8 +74,23 @@ received -> normalized -> analyzed -> planned -> patched -> verifying
 | `high_risk` | 验证通过但强制人审 | high 风险、回滚步骤、审批状态 |
 | `knowledge_unavailable` | 知识检索失败后显式降级 | KNOWLEDGE_UNAVAILABLE、无伪造 Runbook 引用 |
 
-审批 `approve/reject` 必须携带独立 reviewer；匿名决策返回
-`APPROVAL_IDENTITY_REQUIRED`。RCA 输出两个带证据候选，PatchPlan 明确记录选中项、
-备选项与降级依赖。
+审批请求必须携带 requester；`approve/reject` 还必须携带 reviewer，且 reviewer
+不能与 requester 相同。缺少审批主体返回 `APPROVAL_IDENTITY_REQUIRED`，同一主体
+自提自批返回 `APPROVAL_SEPARATION_REQUIRED`。RCA 输出两个带证据候选，PatchPlan
+明确记录选中项、备选项与降级依赖。
+
+## 质量指标与验收输出
+
+每个 Skill 的运行时 manifest 使用结构化质量指标，包含指标名、计算方式和目标值。
+一键验收汇总以下实测值：
+
+- 场景契约通过率；
+- Trace、Skill 与工具事件数量；
+- 工具调用平均耗时和错误事件数量；
+- 审批分支覆盖数量；
+- 合并、发布和回滚均未执行的安全断言通过率。
+
+这些指标只衡量本地骨架的契约完整性与治理行为，不代表真实缺陷定位准确率、修复收益
+或生产性能。
 
 验证只报告本地演示结果，不外推线上指标；补丁草案也不能表述为“已修复”。

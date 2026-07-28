@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Patch Change"
+  short_description: "Turn ranked hypotheses into a reversible patch plan"
+  default_prompt: "Use $patch-plan-change to create a reversible PatchPlan from these hypotheses."

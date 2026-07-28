@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Back Knowledge"
+  short_description: "Write a redacted, replayable postmortem memory card"
+  default_prompt: "Use $knowledge-writeback-memory to write a redacted MemoryCard from this completed Trace."

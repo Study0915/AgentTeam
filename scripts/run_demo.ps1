@@ -5,6 +5,7 @@ param(
     [string]$Approval = "pending",
     [string]$TraceId = "",
     [string]$ApprovalReviewer = "",
+    [string]$ApprovalRequester = "demo-requester",
     [string]$OutputPath = ""
 )
 
@@ -12,11 +13,12 @@ $python = Join-Path $PSScriptRoot "..\..\.venv\Scripts\python.exe"
 $source = Join-Path $PSScriptRoot "..\src"
 
 if (-not (Test-Path -LiteralPath $python)) {
-    throw "未找到工作区隔离 Python: $python。请先按 README 创建 E:\Internship\infa\.venv。"
+    throw "Workspace Python not found: $python. Create E:\Internship\infa\.venv first."
 }
 
 $env:PYTHONPATH = (Resolve-Path -LiteralPath $source).Path
 $arguments = @("-m", "patchflow.cli", "--scenario", $Scenario, "--approval", $Approval)
+$arguments += @("--approval-requester", $ApprovalRequester)
 if ($TraceId) {
     $arguments += @("--trace-id", $TraceId)
 }
